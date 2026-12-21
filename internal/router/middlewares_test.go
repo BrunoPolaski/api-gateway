@@ -31,6 +31,8 @@ func TestRateLimitMiddlewareReturnsUpstreamResponse(t *testing.T) {
 }
 
 func TestRateLimitMiddlewareRejectsWhenContextEnds(t *testing.T) {
+	old := limiter
+	t.Cleanup(func() { limiter = old })
 	limiter = rate.NewLimiter(rate.Every(1<<62), 1)
 	limiter.Allow()
 	called := false
