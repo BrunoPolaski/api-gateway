@@ -10,14 +10,7 @@ import (
 	"golang.org/x/time/rate"
 )
 
-type httpRequest struct {
-	w    http.ResponseWriter
-	r    *http.Request
-	next http.Handler
-}
-
 var limiter = rate.NewLimiter(1, 5)
-var requestQueue = make(chan httpRequest, 100)
 
 func LoggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -34,34 +27,20 @@ func LoggingMiddleware(next http.Handler) http.Handler {
 }
 
 func RateLimitMiddleware(next http.Handler) http.Handler {
-	go processRequest()
-
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		encoder := json.NewEncoder(w)
-		req := httpRequest{w, r, next}
-
-		select {
-		case requestQueue <- req:
-		default:
-			logger.Warn("Server queue full")
-
+		if err := limiter.Wait(r.Context()); err != nil {
 			restErr := rest_err.NewRestErr(
-				"Server busy, try again later",
-				"Request buffer full",
-				http.StatusServiceUnavailable,
+				"Too many requests, try again later",
+				"Rate limit exceeded",
+				http.StatusTooManyRequests,
 				[]rest_err.Causes{},
 			)
 
 			w.WriteHeader(restErr.Code)
-			encoder.Encode(restErr)
+			json.NewEncoder(w).Encode(restErr)
 			return
 		}
-	})
-}
 
-func processRequest() {
-	for req := range requestQueue {
-		_ = limiter.Wait(req.r.Context())
-		req.next.ServeHTTP(req.w, req.r)
-	}
+		next.ServeHTTP(w, r)
+	})
 }
