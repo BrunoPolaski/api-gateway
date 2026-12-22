@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -19,7 +20,16 @@ func chdirRoot(t *testing.T) {
 	t.Cleanup(func() { os.Chdir(old) })
 }
 
+func useRouteTable(t *testing.T, path string) {
+	t.Helper()
+	old := routeTablePath
+	routeTablePath = path
+	t.Cleanup(func() { routeTablePath = old })
+}
+
 func TestInitMissingRouteTable(t *testing.T) {
+	useRouteTable(t, filepath.Join(t.TempDir(), "missing.json"))
+
 	r, err := Init()
 	if err == nil || r != nil {
 		t.Fatalf("expected error and nil router, got %v %v", r, err)
@@ -30,15 +40,11 @@ func TestInitMissingRouteTable(t *testing.T) {
 }
 
 func TestInitInvalidRouteTable(t *testing.T) {
-	chdirRoot(t)
-	orig, err := os.ReadFile(routeTablePath)
-	if err != nil {
+	path := filepath.Join(t.TempDir(), "route_table.json")
+	if err := os.WriteFile(path, []byte("{"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.WriteFile(routeTablePath, orig, 0o644) })
-	if err := os.WriteFile(routeTablePath, []byte("{"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	useRouteTable(t, path)
 
 	if r, err := Init(); err == nil || r != nil {
 		t.Fatalf("expected error and nil router, got %v %v", r, err)

@@ -16,7 +16,7 @@ import (
 
 var routes []entities.Route
 
-const routeTablePath = "internal/router/route_table.json"
+var routeTablePath = "internal/router/route_table.json"
 
 func Init() (*http.ServeMux, error) {
 	r := http.NewServeMux()
