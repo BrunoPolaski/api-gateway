@@ -16,18 +16,18 @@ import (
 
 var routes []entities.Route
 
-func Init() *http.ServeMux {
+var routeTablePath = "internal/router/route_table.json"
+
+func Init() (*http.ServeMux, error) {
 	r := http.NewServeMux()
 
-	fileBytes, err := os.ReadFile("internal/router/route_table.json")
+	fileBytes, err := os.ReadFile(routeTablePath)
 	if err != nil {
-		logger.Error("Failed to read route table: " + err.Error())
-		return nil
+		return nil, fmt.Errorf("failed to read route table %s: %w", routeTablePath, err)
 	}
 	err = json.Unmarshal(fileBytes, &routes)
 	if err != nil {
-		logger.Error("Failed to parse route table: " + err.Error())
-		return nil
+		return nil, fmt.Errorf("failed to parse route table %s: %w", routeTablePath, err)
 	}
 
 	r.Handle(
@@ -51,7 +51,7 @@ func Init() *http.ServeMux {
 			logger.Info("Health check successful")
 		})))
 
-	return r
+	return r, nil
 }
 
 func handleGateway(w http.ResponseWriter, r *http.Request) {

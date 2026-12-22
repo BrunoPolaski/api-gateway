@@ -14,7 +14,10 @@ func main() {
 
 	logger.InitLogger()
 
-	r := router.Init()
+	r, err := router.Init()
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	logger.Info("Initializing gateway on port :8000")
 	log.Fatal(http.ListenAndServe(":8000", r))
